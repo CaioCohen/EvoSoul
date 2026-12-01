@@ -45,6 +45,12 @@ public sealed class StageFruitInteractionController : MonoBehaviour
         // not guaranteed; this prevents consuming a target that just left range.
         selector.RefreshSelection();
         StageInteractionSelection selection = selector.CurrentSelection;
+        if (selection.Target is CelestialFruitPlant growingPlant && selection.Action == StageInteractionAction.Eat)
+        {
+            bool grew = growingPlant.TryGrow(energyLedger);
+            selector.RefreshSelection();
+            return grew;
+        }
         if (selection.Action != StageInteractionAction.Eat || selection.Target is not StageFruitTarget fruit)
             return false;
 

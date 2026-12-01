@@ -13,6 +13,7 @@ public sealed class StageDropletNpcTarget : StageInteractionTarget
     [SerializeField] private Collider groundCollider;
     [SerializeField, Min(0.1f)] private float wanderRadius = 3f;
     [SerializeField, Min(0.01f)] private float wanderSpeed = 1.1f;
+    [SerializeField, Min(0f)] private float hoverHeight;
     [SerializeField, Min(0f)] private float minimumIdleSeconds = 0.6f;
     [SerializeField, Min(0f)] private float maximumIdleSeconds = 1.5f;
 
@@ -36,6 +37,7 @@ public sealed class StageDropletNpcTarget : StageInteractionTarget
     public override StageInteractionAction InteractionAction => StageInteractionAction.Attack;
     public DropletNpcLifecycleState LifecycleState { get; private set; } = DropletNpcLifecycleState.Wandering;
     public float WanderSpeed => wanderSpeed;
+    public event System.Action<StageDropletNpcTarget> DefeatStarted;
 
     /// <summary>
     /// Configures the reusable Virgin Drop visuals from the scene builder while
@@ -134,6 +136,7 @@ public sealed class StageDropletNpcTarget : StageInteractionTarget
             return false;
 
         LifecycleState = DropletNpcLifecycleState.Hit;
+        DefeatStarted?.Invoke(this);
         if (defeatRoutine != null)
             return false;
         defeatRoutine = StartCoroutine(DefeatSequence(Mathf.Max(0f, attackImpactDelay)));
@@ -151,14 +154,21 @@ public sealed class StageDropletNpcTarget : StageInteractionTarget
         if (deathClip != null && visualRoot != null)
         {
             float time = 0f;
+            float originalHover = hoverHeight;
             while (time < deathClip.length)
             {
                 SampleVisualClip(deathClip, time);
+                if (originalHover > 0f)
+                {
+                    hoverHeight = Mathf.Lerp(originalHover, 0f, Mathf.Clamp01(time / deathClip.length));
+                    SnapToGround();
+                }
                 time += Time.deltaTime;
                 yield return null;
             }
             // Sample exactly the final pose once; the death animation never loops.
             SampleVisualClip(deathClip, deathClip.length);
+            if (originalHover > 0f) { hoverHeight = 0f; SnapToGround(); }
         }
 
         LifecycleState = DropletNpcLifecycleState.Puddle;
@@ -234,7 +244,11 @@ public sealed class StageDropletNpcTarget : StageInteractionTarget
         if (!groundCollider.Raycast(ray, out RaycastHit hit, 200f))
             return;
 
-        Renderer renderer = visualRoot.GetComponentInChildren<Renderer>(true);
+        Renderer renderer = null;
+        if (hoverHeight > 0f)
+            foreach (Renderer candidate in visualRoot.GetComponentsInChildren<Renderer>(true))
+                if (candidate.name.IndexOf("Body", System.StringComparison.OrdinalIgnoreCase) >= 0) { renderer = candidate; break; }
+        if (renderer == null) renderer = visualRoot.GetComponentInChildren<Renderer>(true);
         if (renderer == null)
             return;
 
@@ -242,7 +256,7 @@ public sealed class StageDropletNpcTarget : StageInteractionTarget
         // have a different bounds minimum from the idle pose.
         float evaluatedVisualOffset = renderer.bounds.min.y - transform.position.y;
         Vector3 position = transform.position;
-        position.y = hit.point.y - evaluatedVisualOffset;
+        position.y = hit.point.y - evaluatedVisualOffset + hoverHeight;
         transform.position = position;
     }
 

@@ -14,6 +14,22 @@ public sealed class StagePurifiablePlant : StageInteractionTarget
     public string InteractionLabel => string.IsNullOrWhiteSpace(interactionLabel) ? "Golpear" : interactionLabel;
     public GameObject CorruptedVisual => corruptedVisual;
     public GameObject PurifiedVisual => purifiedVisual;
+    private string timerKey;
+    private long renewalDue;
+
+    protected override void Awake()
+    {
+        base.Awake();
+        timerKey = StageWorldTimers.Key(this, "plant");
+        renewalDue = StageWorldTimers.Read(timerKey);
+        if (renewalDue > StageWorldTimers.Now)
+        {
+            if (corruptedVisual != null) corruptedVisual.SetActive(false);
+            if (purifiedVisual != null) purifiedVisual.SetActive(true);
+            SetAvailability(false);
+        }
+        else if (renewalDue != 0) { StageWorldTimers.Clear(timerKey); renewalDue = 0; }
+    }
 
     public void Configure(GameObject corrupted, GameObject purified, string prompt = "Golpear")
     {
@@ -41,14 +57,14 @@ public sealed class StagePurifiablePlant : StageInteractionTarget
         corruptedVisual.SetActive(false);
         purifiedVisual.SetActive(true);
         if (allowRecorruption)
-            StartCoroutine(RecorruptAfterDelay());
+            renewalDue = StageWorldTimers.Schedule(timerKey, ProfaneRespawnTiming.Sample(meanRecorruptionSeconds, recorruptionStandardDeviation));
         return true;
     }
 
-    private IEnumerator RecorruptAfterDelay()
+    private void Update()
     {
-        yield return new WaitForSeconds(ProfaneRespawnTiming.Sample(meanRecorruptionSeconds, recorruptionStandardDeviation));
-        if (corruptedVisual == null || purifiedVisual == null) yield break;
+        if (renewalDue == 0 || StageWorldTimers.Now < renewalDue || corruptedVisual == null || purifiedVisual == null) return;
+        StageWorldTimers.Clear(timerKey); renewalDue = 0;
         purifiedVisual.SetActive(false);
         corruptedVisual.SetActive(true);
         ResetForNewInteraction();

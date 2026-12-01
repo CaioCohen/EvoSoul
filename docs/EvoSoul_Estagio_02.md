@@ -75,7 +75,7 @@ Um jardim claro e acolhedor, com cores suaves e luminosas, vegetação saudável
 - Lumigotas NPCs circulam lentamente e podem ser atacadas, seguindo a lógica geral de combate e morte.
 - Cada Lumigota NPC concede energia negativa somente uma vez ao ser derrotada.
 
-**Ponto pendente:** foram atribuídos pontos negativos tanto ao ataque às Lumigotas quanto ao crescimento de frutos. Como cada mapa precisa oferecer uma forma de ganhar energia positiva e outra negativa, é necessário confirmar se **Fazer frutos crescerem** deveria conceder **+1 positiva**. Até essa confirmação, este documento mantém literalmente a atribuição de energia negativa especificada e não presume uma fonte positiva alternativa.
+Fazer frutos crescerem deve conceder energia positiva
 
 ## 5. Caminho Dracônico — Vale Primordial
 

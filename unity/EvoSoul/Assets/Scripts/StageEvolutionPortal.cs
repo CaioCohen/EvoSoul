@@ -8,6 +8,7 @@ public sealed class StageEvolutionPortal : MonoBehaviour
     [SerializeField] private GameObject visual;
     [SerializeField] private string demonicScene = "ProfaneGardenStage02";
     [SerializeField] private string draconicScene = "DraconicValeStage02";
+    [SerializeField] private string celestialScene = "CelestialGardenStage02";
     [SerializeField] private float radius = 1.5f;
     private StageEvolutionLineage lineage;
     private bool visible;
@@ -19,6 +20,7 @@ public sealed class StageEvolutionPortal : MonoBehaviour
     {
         StageEvolutionLineage.Demonic => demonicScene,
         StageEvolutionLineage.Draconic => draconicScene,
+        StageEvolutionLineage.Celestial => celestialScene,
         _ => string.Empty
     };
     public bool DestinationAvailable => !string.IsNullOrEmpty(DestinationScene) &&

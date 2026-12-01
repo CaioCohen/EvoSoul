@@ -9,8 +9,9 @@ public sealed class ProfaneNpcSpawner : MonoBehaviour
     [SerializeField] private float radius = 10f;
     [SerializeField, Min(0f)] private float meanRespawnSeconds = 600f;
     [SerializeField, Min(0f)] private float respawnStandardDeviation = 30f;
-    private readonly List<GameObject> alive = new();
-    private readonly Dictionary<GameObject, float> deadlines = new();
+    private GameObject[] slots;
+    private long[] deadlines;
+    private string keyPrefix;
     private bool initialized;
 
     public void Configure(GameObject template, int activePopulation, float spawnRadius)
@@ -26,32 +27,46 @@ public sealed class ProfaneNpcSpawner : MonoBehaviour
         if (!initialized)
         {
             initialized = true;
-            while (alive.Count < population) Spawn();
+            keyPrefix = StageWorldTimers.Key(this, "npc-slot");
+            slots = new GameObject[population];
+            deadlines = new long[population];
+            for (int i = 0; i < population; i++)
+            {
+                deadlines[i] = StageWorldTimers.Read(SlotKey(i));
+                if (deadlines[i] == 0 || deadlines[i] <= StageWorldTimers.Now)
+                {
+                    if (deadlines[i] != 0) StageWorldTimers.Clear(SlotKey(i));
+                    deadlines[i] = 0;
+                    Spawn(i);
+                }
+            }
         }
-        for (int i = alive.Count - 1; i >= 0; i--)
+        for (int i = 0; i < population; i++)
         {
-            var npc = alive[i];
-            if (npc == null) { alive.RemoveAt(i); continue; }
-            var target = npc.GetComponent<StageDropletNpcTarget>();
-            if (target != null && target.LifecycleState != DropletNpcLifecycleState.Wandering &&
-                !deadlines.ContainsKey(npc))
-                deadlines.Add(npc, Time.time + ProfaneRespawnTiming.Sample(meanRespawnSeconds, respawnStandardDeviation));
-            if (!deadlines.TryGetValue(npc, out float deadline) || Time.time < deadline || npc.activeSelf)
-                continue;
-            deadlines.Remove(npc);
-            alive.RemoveAt(i);
-            Destroy(npc);
-            if (alive.Count < population) Spawn();
+            var npc = slots[i];
+            if (deadlines[i] != 0 && StageWorldTimers.Now >= deadlines[i] && (npc == null || !npc.activeSelf))
+            {
+                if (npc != null) Destroy(npc);
+                StageWorldTimers.Clear(SlotKey(i)); deadlines[i] = 0; slots[i] = null;
+                Spawn(i);
+            }
         }
     }
 
-    private void Spawn()
+    private string SlotKey(int i) => keyPrefix + ":" + i;
+
+    private void Spawn(int slot)
     {
         Vector2 point = Random.insideUnitCircle * radius;
         var npc = Instantiate(npcTemplate, transform);
         npc.transform.position = transform.position + new Vector3(point.x, 0f, point.y);
         npc.name = "ProfaneWanderer";
         npc.SetActive(true);
-        alive.Add(npc);
+        slots[slot] = npc;
+        var target = npc.GetComponent<StageDropletNpcTarget>();
+        if (target != null) target.DefeatStarted += ignored => {
+            if (deadlines[slot] == 0)
+                deadlines[slot] = StageWorldTimers.Schedule(SlotKey(slot), ProfaneRespawnTiming.Sample(meanRespawnSeconds, respawnStandardDeviation));
+        };
     }
 }

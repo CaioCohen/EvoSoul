@@ -74,7 +74,7 @@ public sealed class StageInteractionPromptView : MonoBehaviour
         if (promptRoot != null)
             promptRoot.SetActive(visible);
         if (label != null)
-            label.text = currentAction == StageInteractionAction.Eat ? "Comer" :
+            label.text = selection.Target is CelestialFruitPlant ? "Fazer crescer" : currentAction == StageInteractionAction.Eat ? "Comer" :
                 selection.Target is StagePurifiablePlant plant ? plant.InteractionLabel : "Atacar";
     }
 
